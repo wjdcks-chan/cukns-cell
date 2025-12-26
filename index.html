@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>학생회 물품 대여 장부</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #ffffff;
+    }
+    h1 { margin-bottom: 10px; }
+
+    .notice-box {
+      background: #f7f7f7;
+      border: 1px solid #ddd;
+      padding: 10px 14px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .top-area { margin-bottom: 15px; }
+    .form-area { margin-bottom: 20px; }
+
+    select, input, button {
+      padding: 6px;
+      margin-right: 6px;
+      font-size: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      border: 1px solid #ccc;
+      padding: 6px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    th { background: #f2f2f2; }
+    button { cursor: pointer; }
+    button:disabled { opacity: 0.5; }
+
+    .reset-btn { background: #eee; }
+
+    .overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .guide-box {
+      background: #fff;
+      padding: 20px;
+      width: 420px;
+      border-radius: 6px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div id="guideOverlay" class="overlay">
+  <div class="guide-box">
+    <p>
+      📌 <b>학생회 물품 대여 장부 안내</b><br><br>
+      1. 물품 선택 후 이름·학번 입력 → <b>[대여하기]</b><br>
+      2. 반납은 <b>학생회 담당자 확인 후</b> 처리됩니다.<br>
+      3. 물품 대여는 운영 시간인 <b>10시~18시</b> 내에만 가능합니다.<br><br>
+      ✅ <b>일회용품은 장부를 작성하지 않아도 됩니다.</b>
+    </p>
+    <button onclick="closeGuide()">확인</button>
+  </div>
+</div>
+
+<h1>학생회 물품 대여 장부</h1>
+
+<div class="notice-box">
+  <div>✔ 물품 대여는 운영 시간인 <b>10시~18시</b> 내에만 가능합니다.</div>
+  <div>✔ 물품 반납 또한 <b>대여 당일 운영 시간 내</b>에 부탁드립니다.</div>
+  <div>✔ 반납은 <b>학생회 담당자의 확인</b>이 필요합니다.</div>
+</div>
+
+<div class="top-area">
+  <button class="reset-btn" onclick="resetAll()">초기화 (새 장부)</button>
+</div>
+
+<div class="form-area">
+  <select id="itemSelect">
+    <option value="실험복">실험복</option>
+    <option value="계산기">계산기</option>
+    <option value="컴퓨터사인펜">컴퓨터사인펜</option>
+    <option value="화이트">화이트</option>
+  </select>
+  <input id="nameInput" placeholder="이름">
+  <input id="studentIdInput" placeholder="학번">
+  <button onclick="rentItem()">대여하기</button>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>번호</th><th>물품</th><th>이름</th><th>학번</th>
+      <th>대여 시각</th><th>반납 시각</th><th>반납</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+<script>
+  const ADMIN_PASSWORD = "0510";
+  const PASSWORD_ERROR_MESSAGE =
+    "비밀번호가 올바르지 않습니다.\n다시 시도해 주세요.\n문제가 계속되면 학생회 담당자에게 문의해 주세요.";
+
+  firebase.initializeApp({
+    apiKey: "AIzaSyDGRMmyfNxbVMofmCCQnZaEi6BG3_YyKNo",
+    authDomain: "cukns-porject1.firebaseapp.com",
+    projectId: "cukns-porject1"
+  });
+
+  const db = firebase.firestore();
+  const col = db.collection("rentalRecords");
+
+  function formatTime(date) {
+    return date.toLocaleString();
+  }
+
+  col.orderBy("createdAt").onSnapshot(snapshot => {
+    const tbody = document.getElementById("tableBody");
+    tbody.innerHTML = "";
+    let i = 1;
+    snapshot.forEach(doc => {
+      const d = doc.data();
+      tbody.innerHTML += `
+        <tr>
+          <td>${i++}</td>
+          <td>${d.item}</td>
+          <td>${d.name}</td>
+          <td>${d.studentId}</td>
+          <td>${d.rentTime}</td>
+          <td>${d.returnTime || ""}</td>
+          <td>
+            <button ${d.returnTime ? "disabled" : ""} onclick="returnItem('${doc.id}')">반납</button>
+          </td>
+        </tr>`;
+    });
+  });
+
+  function rentItem() {
+    if (!nameInput.value || !studentIdInput.value) {
+      alert("이름과 학번을 입력하세요.");
+      return;
+    }
+
+    col.add({
+      item: itemSelect.value,
+      name: nameInput.value,
+      studentId: studentIdInput.value,
+      rentTime: formatTime(new Date()),
+      returnTime: null,
+      createdAt: new Date()
+    });
+
+    nameInput.value = "";
+    studentIdInput.value = "";
+  }
+
+  function returnItem(id) {
+    if (prompt("관리자 비밀번호") !== ADMIN_PASSWORD) {
+      alert(PASSWORD_ERROR_MESSAGE);
+      return;
+    }
+    col.doc(id).update({ returnTime: formatTime(new Date()) });
+  }
+
+  async function resetAll() {
+    if (prompt("관리자 비밀번호") !== ADMIN_PASSWORD) {
+      alert(PASSWORD_ERROR_MESSAGE);
+      return;
+    }
+    if (!confirm("모든 기록을 삭제합니다.")) return;
+
+    const docs = await col.get();
+    docs.forEach(d => d.ref.delete());
+  }
+
+  function closeGuide() {
+    document.getElementById("guideOverlay").style.display = "none";
+  }
+</script>
+
+</body>
+</html>
